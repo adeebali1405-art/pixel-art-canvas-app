@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Art Canvas & Drawing App</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome Icons for UI styling -->
+    <style>
+        /* Basic Reset */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background-color: #f0f2f5;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+.app-container {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+}
+
+/* Sidebar Toolbar Styling */
+.toolbar {
+    width: 280px;
+    background-color: #ffffff;
+    box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+    padding: 25px 20px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+}
+
+.toolbar h2 {
+    color: #1e3c72;
+    font-size: 22px;
+    margin-bottom: 30px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.tool-section {
+    margin-bottom: 25px;
+}
+
+.tool-section h3 {
+    font-size: 14px;
+    text-transform: uppercase;
+    color: #666;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+}
+
+/* Buttons Styling */
+button {
+    width: 100%;
+    padding: 12px;
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 8px;
+    transition: 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #333;
+}
+
+button:hover {
+    background: #e9ecef;
+}
+
+button.active {
+    background: #1e3c72;
+    color: #fff;
+    border-color: #1e3c72;
+}
+
+/* Color Picker Customization */
+.color-picker-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+#color-picker {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    width: 45px;
+    height: 45px;
+    background-color: transparent;
+    border: none;
+    cursor: pointer;
+}
+
+#color-picker::-webkit-color-swatch {
+    border-radius: 50%;
+    border: 2px solid #ddd;
+}
+
+/* Slider Customization */
+#size-slider {
+    width: 100%;
+    accent-color: #1e3c72;
+    cursor: pointer;
+}
+
+/* Action Buttons */
+.actions {
+    margin-top: auto; /* Pushes action buttons to the bottom */
+}
+
+.btn-danger {
+    background: #fee2e2;
+    color: #dc2626;
+    border-color: #fca5a5;
+}
+.btn-danger:hover { background: #fca5a5; color: #fff; }
+
+.btn-success {
+    background: #dcfce7;
+    color: #16a34a;
+    border-color: #86efac;
+}
+.btn-success:hover { background: #86efac; color: #fff; }
+
+/* Canvas Rendering Area */
+.canvas-area {
+    flex-grow: 1;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #e5e7eb;
+}
+
+canvas {
+    background-color: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    cursor: crosshair;
+}
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <div class="toolbar">
+            <h2><i class="fa-solid fa-palette"></i> Paint App</h2>
+            
+            <!-- Tool Options -->
+            <div class="tool-section">
+                <h3>Tools</h3>
+                <button id="brush-btn" class="active"><i class="fa-solid fa-brush"></i> Brush</button>
+                <button id="eraser-btn"><i class="fa-solid fa-eraser"></i> Eraser</button>
+            </div>
+
+            <!-- Color Options -->
+            <div class="tool-section">
+                <h3>Colors</h3>
+                <div class="color-picker-wrapper">
+                    <input type="color" id="color-picker" value="#1e3c72">
+                    <label for="color-picker">Pick Color</label>
+                </div>
+            </div>
+
+            <!-- Size Options -->
+            <div class="tool-section">
+                <h3>Brush Size: <span id="size-val">5</span>px</h3>
+                <input type="range" id="size-slider" min="1" max="50" value="5">
+            </div>
+
+            <!-- Actions -->
+            <div class="tool-section actions">
+                <button id="clear-btn" class="btn-danger"><i class="fa-solid fa-trash-can"></i> Clear Canvas</button>
+                <button id="save-btn" class="btn-success"><i class="fa-solid fa-download"></i> Save Image</button>
+            </div>
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="canvas-area">
+            <canvas id="paint-canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements ko select karna
+const canvas = document.getElementById("paint-canvas");
+const ctx = canvas.getContext("2d"); // 2D context drawing ke liye zaroori hai
+
+const brushBtn = document.getElementById("brush-btn");
+const eraserBtn = document.getElementById("eraser-btn");
+const colorPicker = document.getElementById("color-picker");
+const sizeSlider = document.getElementById("size-slider");
+const sizeVal = document.getElementById("size-val");
+const clearBtn = document.getElementById("clear-btn");
+const saveBtn = document.getElementById("save-btn");
+
+// App States (Variables to track settings)
+let isDrawing = false;
+let currentTool = "brush"; // tool option: brush ya eraser
+let currentColor = colorPicker.value;
+let currentSize = sizeSlider.value;
+
+// Window load hone par canvas ka size set karna
+window.addEventListener("load", () => {
+    // Canvas ko flexible width/height dena jo screen ke mutabiq adjust ho
+    canvas.width = canvas.parentElement.clientWidth - 10;
+    canvas.height = canvas.parentElement.clientHeight - 10;
+    
+    // Default canvas background white set karna (Image download ke liye zaroori hai)
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+});
+
+// Drawing Functionality
+function startDrawing(e) {
+    isDrawing = true;
+    ctx.beginPath(); // Nayi line shuru karna
+    
+    // Mouse ke coordinates (x, y position) canvas par track karna
+    ctx.moveTo(e.offsetX, e.offsetY);
+    
+    // Brush styles apply karna
+    ctx.lineWidth = currentSize;
+    ctx.lineCap = "round"; // Line ke kinare gol (smooth) honge
+    ctx.lineJoin = "round";
+    
+    // Tool check karna
+    ctx.strokeStyle = currentTool === "eraser" ? "#ffffff" : currentColor;
+    
+    draw(e); // Click karte hi ek point draw ho jaye
+}
+
+function draw(e) {
+    if (!isDrawing) return; // Agar mouse click daba hua nahi hai to wapas mud jayen
+    
+    ctx.lineTo(e.offsetX, e.offsetY); // Naye point tak line khinchna
+    ctx.stroke(); // Line ko visual color dena
+}
+
+function stopDrawing() {
+    isDrawing = false;
+}
+
+// Event Listeners for Canvas Mouse Actions
+canvas.addEventListener("mousedown", startDrawing);
+canvas.addEventListener("mousemove", draw);
+canvas.addEventListener("mouseup", stopDrawing);
+canvas.addEventListener("mouseleave", stopDrawing); // Canvas se bahar jaane par ruk jaye
+
+// Toolbar Controls Handle Karna
+colorPicker.addEventListener("input", (e) => {
+    currentColor = e.target.value;
+});
+
+sizeSlider.addEventListener("input", (e) => {
+    currentSize = e.target.value;
+    sizeVal.innerText = currentSize; // UI par number update karna
+});
+
+// Tool Switching (Brush & Eraser)
+brushBtn.addEventListener("click", () => {
+    currentTool = "brush";
+    brushBtn.classList.add("active");
+    eraserBtn.classList.remove("active");
+});
+
+eraserBtn.addEventListener("click", () => {
+    currentTool = "eraser";
+    eraserBtn.classList.add("active");
+    brushBtn.classList.remove("active");
+});
+
+// Clear Canvas Logic
+clearBtn.addEventListener("click", () => {
+    if (confirm("Are you sure you want to clear the canvas?")) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+});
+
+// Save/Export Image Logic
+saveBtn.addEventListener("click", () => {
+    const link = document.createElement("a"); // Fake temporary link banana
+    link.download = `my-pixel-art.jpg`; // Download hone wali file ka naam
+    link.href = canvas.toDataURL("image/jpeg", 1.0); // Canvas data ko image URL mein badalna
+    link.click(); // Auto click kar ke download start karwana
+});
+
+    </script>
+</body>
+</html>
